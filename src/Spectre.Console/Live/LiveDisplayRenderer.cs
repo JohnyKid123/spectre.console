@@ -17,36 +17,35 @@ internal sealed class LiveDisplayRenderer : IRenderHook
 
     public void Completed(bool autoclear)
     {
-        lock (_context.Lock)
+        if (autoclear)
         {
-            if (autoclear)
-            {
-                _console.Write(_context.Live.RestoreCursor());
-            }
-            else
-            {
-                if (_context.Live.HasRenderable && _context.Live.DidOverflow)
-                {
-                    // Redraw the whole live renderable
-                    _console.Write(_context.Live.RestoreCursor());
-                    _context.Live.Overflow = VerticalOverflow.Visible;
-                    _console.Write(_context.Live.Target);
-                }
-
-                _console.WriteLine();
-            }
-
-            _console.Cursor.Show();
+            _console.Write(_context.Live.RestoreCursor());
         }
+        else
+        {
+            var target = _context.Live.Target;
+            if (target != null && _context.Live.DidOverflow)
+            {
+                // Redraw the whole live renderable
+                _console.Write(_context.Live.RestoreCursor());
+                _context.Live.Overflow = VerticalOverflow.Visible;
+                _console.Write(target);
+            }
+
+            _console.WriteLine();
+        }
+
+        _console.Cursor.Show();
     }
 
     public IEnumerable<IRenderable> Process(RenderOptions options, IEnumerable<IRenderable> renderables)
     {
         lock (_context.Lock)
         {
-            yield return _context.Live.PositionCursor(options);
+            var items = renderables as IReadOnlyList<IRenderable> ?? renderables.ToList();
+            yield return _context.Live.PositionCursor(options, LiveRenderable.HasVisibleOutput(items));
 
-            foreach (var renderable in renderables)
+            foreach (var renderable in items)
             {
                 yield return renderable;
             }
